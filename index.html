@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Para Mariangel</title>
+    <style>
+        :root {
+            --bg-color: #0d001a; /* Negro morado muy oscuro */
+            --text-color: #ffffff;
+            --primary-glow: #8a2be2; /* Morado Kurumi/Zafkiel */
+            --error-glow: #dc143c; /* Carmesí para error */
+            --terminal-green: #8a2be2; /* Morado en terminal */
+            --font-mono: 'Courier New', Courier, monospace;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: radial-gradient(circle at center, #2a004d 0%, var(--bg-color) 70%);
+            color: var(--text-color);
+            font-family: var(--font-mono);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-sizing: border-box;
+        }
+
+        /* Contenedor principal de la UI de la terminal */
+        #ui-container {
+            position: absolute;
+            z-index: 10;
+            width: 90%;
+            max-width: 600px;
+            text-align: left;
+            opacity: 1;
+            transition: opacity 1.5s ease-in-out; /* Transición suave al desvanecerse */
+        }
+
+        /* REQUERIMIENTO #1: Texto de carga ingenierizado */
+        #terminal-output {
+            font-size: 1.1rem;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            min-height: 200px; /* Evita que el layout salte */
+        }
+
+        .system-core { color: var(--text-color); }
+        .system-status { color: var(--terminal-green); font-weight: bold; }
+        .system-keyword { color: var(--primary-glow); }
+
+        /* Cursor de terminal parpadeante */
+        #cursor {
+            display: inline-block;
+            width: 10px;
+            height: 1.1rem;
+            background-color: var(--text-color);
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink {
+            80%, 100% { opacity: 0; }
+        }
+
+        /* Contraseña Input */
+        #password-container {
+            display: none; /* Oculto hasta terminar tipeado */
+            width: 100%;
+            flex-direction: column;
+            gap: 15px;
+        }
+        
+        #password-input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid var(--primary-glow);
+            color: var(--primary-glow);
+            font-size: 1.2rem;
+            font-family: var(--font-mono);
+            padding: 10px;
+            text-align: center;
+            outline: none;
+            text-shadow: 0 0 5px var(--primary-glow);
+            transition: border-color 0.3s;
+        }
+
+        #password-input::placeholder {
+            color: rgba(138, 43, 226, 0.4);
+        }
+
+        #password-hint {
+            font-size: 0.8rem;
+            color: rgba(255, 255, 255, 0.5);
+            text-align: center;
+            margin: -5px 0 10px 0;
+            font-style: italic;
+        }
+
+        /* REQUERIMIENTO #1 & #2: El Botón Responsive */
+        #decrypt-btn {
+            background-color: transparent;
+            border: 2px solid var(--primary-glow);
+            color: var(--primary-glow);
+            padding: 15px 30px;
+            font-size: 1.2rem;
+            font-family: var(--font-mono);
+            cursor: pointer;
+            border-radius: 5px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            transition: all 0.3s ease;
+            width: 100%;
+            box-shadow: 0 0 10px rgba(138, 43, 226, 0.3);
+        }
+
+        /* Efecto hover/touch para PC y Móvil */
+        #decrypt-btn:hover, #decrypt-btn:active {
+            background-color: var(--primary-glow);
+            color: var(--bg-color);
+            box-shadow: 0 0 25px var(--primary-glow);
+        }
+
+        /* REQUERIMIENTO #1: El Canvas del Corazón Fluido */
+        #heart-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            opacity: 0; /* Oculto inicialmente */
+            transition: opacity 2s ease-in-out;
+            touch-action: none; /* OPTIMIZACIÓN EXTREMA: Evita que el navegador intente hacer scroll y cause lag */
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-container">
+        <div id="terminal-output">
+            <span id="typed-text"></span><span id="cursor"></span>
+        </div>
+        <div id="password-container">
+            <input type="password" id="password-input" placeholder="INGRESE CONTRASEÑA" autocomplete="off">
+            <p id="password-hint">Pista: Mi cumpleaños / Nuestro aniversario / Tu cumpleaños</p>
+            <button id="decrypt-btn">AUTORIZAR</button>
+        </div>
+    </div>
+
+    <canvas id="heart-canvas"></canvas>
+
+    <script>
+        // =========================================================
+        // CONFIGURACIÓN Y ESTADOS DEL SISTEMA
+        // =========================================================
+        const terminalOutput = document.getElementById('typed-text');
+        const decryptBtn = document.getElementById('decrypt-btn');
+        const passwordContainer = document.getElementById('password-container');
+        const passwordInput = document.getElementById('password-input');
+        const uiContainer = document.getElementById('ui-container');
+        const canvas = document.getElementById('heart-canvas');
+        const ctx = canvas.getContext('2d');
+
+        // REQUERIMIENTO #3: Tus frases personalizadas
+        const frasesMariangel = [
+            'Te amo',
+            'Mi pequeña niña',
+            'Mi cariño bonito',
+            'Te adoro',
+            '<3 Mariangel <3'
+        ];
+
+        // Texto de la terminal para la "secuencia de descifrado"
+        const terminalSequence = [
+            `> Initializing Kuromi.PROTOCOL_v4.0... `,
+            {text: `[OK]`, class: 'system-status'},
+            `> Analyzing _kuromi_memories... `,
+            {text: `[COMPLETE]`, class: 'system-status'},
+            `> Running diagnostic on <span class="system-keyword">Mariangel_Identifier</span>...`,
+            `> System Status: <span class="system-keyword">Sanrio_Overload</span>`,
+            `> Encrypted packet found. Source: <span class="system-keyword">Aron</span>`,
+            `> Waiting for security override...`
+        ];
+
+        // =========================================================
+        // FASE 1 & 2: Terminal y Efecto Tipeado
+        // =========================================================
+        let currentLine = 0;
+        let currentChar = 0;
+        const typingSpeed = 35; // ms por carácter
+
+        function typeWriter() {
+            if (currentLine < terminalSequence.length) {
+                let lineData = terminalSequence[currentLine];
+                
+                // Si la línea es un objeto (tiene texto y clase CSS)
+                if (typeof lineData === 'object' && lineData.text) {
+                    const span = document.createElement('span');
+                    span.className = lineData.class;
+                    span.innerHTML = lineData.text; // Usamos innerHTML por si incluimos HTML tags
+                    terminalOutput.appendChild(span);
+                    terminalOutput.appendChild(document.createElement('br'));
+                    currentLine++;
+                    setTimeout(typeWriter, 500); // Pausa tras un estado ([OK])
+                } 
+                // Si es una línea de texto normal
+                else {
+                    let textToType = lineData;
+                    if (currentChar < textToType.length) {
+                        // Manejo de HTML en el texto de tipeado
+                        if (textToType.substring(currentChar, currentChar + 1) === '<') {
+                            let tagEnd = textToType.indexOf('>', currentChar);
+                            terminalOutput.innerHTML += textToType.substring(currentChar, tagEnd + 1);
+                            currentChar = tagEnd + 1;
+                        } else {
+                            terminalOutput.innerHTML += textToType.charAt(currentChar);
+                            currentChar++;
+                        }
+                        setTimeout(typeWriter, typingSpeed);
+                    } else {
+                        terminalOutput.appendChild(document.createElement('br'));
+                        currentLine++;
+                        currentChar = 0;
+                        setTimeout(typeWriter, 400); // Pausa entre líneas
+                    }
+                }
+            } else {
+                // Secuencia terminada: Revelar el input y botón
+                passwordContainer.style.display = 'flex';
+                passwordInput.focus();
+                document.getElementById('cursor').style.display = 'none'; // Ocultar cursor
+            }
+        }
+
+        // =========================================================
+        // FASE 3: Motor Gráfico del Corazón Fluido
+        // =========================================================
+        
+        let heartParticles = [];
+        let numParticles;
+        let baseScaleFactor; // Variable base para responsividad
+        let scaleFactor; // Variable con efecto de latido
+        let animationId;
+        let time = 0; // Tiempo para el latido
+        let sparkles = []; // Arreglo para la magia táctil
+        let animationStartTime = 0; // Temporizador
+        let centerTextOpacity = 0; // Opacidad del texto central
+
+        // Clase Particle: Responsabilidad Única
+        class Particle {
+            constructor() {
+                // T es la variable de la ecuación paramétrica (0 a 2*PI)
+                this.t = Math.random() * Math.PI * 2; 
+                // Velocidad de flujo a lo largo de la curva (muy lenta para efecto hipnótico)
+                this.speed = 0.002 + Math.random() * 0.001; 
+                
+                // Para que el corazón tenga la forma MUY definida, usaremos pequeños
+                // símbolos para dibujar la línea, y las frases largas solo de vez en cuando.
+                this.isPhrase = Math.random() > 0.92; // 8% son frases largas
+                
+                if (this.isPhrase) {
+                    this.text = frasesMariangel[Math.floor(Math.random() * frasesMariangel.length)];
+                    this.baseOpacity = 0.6 + Math.random() * 0.4;
+                    this.sizeMultiplier = 0.7 + Math.random() * 0.3; // Tamaño de texto de frase
+                } else {
+                    // Tema Kuromi (Sanrio): Corazones negros, calaveras, murciélagos y moños
+                    const symbols = ['🖤', '💀', '🦇', '🎀', '🎵', '✨', '💜'];
+                    this.text = symbols[Math.floor(Math.random() * symbols.length)];
+                    this.baseOpacity = 0.3 + Math.random() * 0.7;
+                    this.sizeMultiplier = 0.2 + Math.random() * 0.4; // Tamaño de partícula pequeña
+                }
+                
+                // Colores Kuromi: Morados oscuros, violetas, fucsias y rosas
+                const colors = ['138, 43, 226', '255, 20, 147', '199, 21, 133', '148, 0, 211', '218, 112, 214'];
+                const randomColor = colors[Math.floor(Math.random() * colors.length)];
+                this.baseSize = parseFloat(getComputedStyle(document.body).fontSize); // 1rem base
+                this.fontSize = this.baseSize * this.sizeMultiplier; 
+                this.color = `rgba(${randomColor}, ${this.baseOpacity})`;
+            }
+
+            update(width, height) {
+                // Requerimiento #2: Escalado de Ingeniería para la ecuación paramétrica
+                // Multiplicamos por la responsividad scaleFactor
+                let xParam = 16 * Math.pow(Math.sin(this.t), 3);
+                let yParam = 13 * Math.cos(this.t) - 5 * Math.cos(2 * this.t) - 2 * Math.cos(3 * this.t) - Math.cos(4 * this.t);
+
+                // Convertir coordenadas paramétricas a coordenadas de pantalla (centradas)
+                this.x = (width / 2) + xParam * scaleFactor;
+                // En Canvas Y es hacia abajo, así que invertimos yParam
+                this.y = (height / 2) - yParam * scaleFactor; 
+
+                // El "flujo": incrementamos T para que la palabra se mueva por la curva
+                this.t += this.speed;
+                if (this.t > Math.PI * 2) this.t = 0; // Bucle infinito
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.font = `${this.fontSize}px ${var_font_mono}`;
+                ctx.fillStyle = this.color;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                // OPTIMIZACIÓN: Solo aplicamos el costoso efecto de sombra a las frases (8% de partículas)
+                if (this.isPhrase) {
+                    ctx.shadowColor = 'rgba(138, 43, 226, 1)';
+                    ctx.shadowBlur = 10;
+                }
+
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.restore();
+            }
+        }
+
+        // Clase Sparkle: Para el efecto mágico al tocar la pantalla
+        class Sparkle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 15 + 10;
+                this.speedY = -(Math.random() * 2 + 1); // Flota hacia arriba
+                this.speedX = (Math.random() - 0.5) * 2;
+                this.opacity = 1;
+                this.text = ['✨', '🦇', '💀', '🎀', '🖤'][Math.floor(Math.random() * 5)];
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                this.opacity -= 0.015; // Se desvanece suavemente
+            }
+            draw(ctx) {
+                ctx.save();
+                ctx.font = `${this.size}px ${var_font_mono}`;
+                ctx.fillStyle = `rgba(138, 43, 226, ${this.opacity})`; // Chispas moradas
+                // OPTIMIZACIÓN: Sin sombras para las chispas (mejora brutal de FPS)
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.text, this.x, this.y);
+                ctx.restore();
+            }
+        }
+
+        // REQUERIMIENTO #2: Gestión de la Responsividad del Canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            // Calculamos scaleFactor dinámicamente basado en la dimensión más pequeña
+            // Aumentamos el factor (0.012 -> 0.016) para que el corazón se dibuje más grande
+            baseScaleFactor = Math.min(canvas.width, canvas.height) * 0.016; 
+            scaleFactor = baseScaleFactor;
+
+            // Ajustar el número de partículas según el tamaño de la pantalla
+            // Reducimos un poco la cantidad para asegurar 60FPS fluidos en todos los dispositivos
+            if (canvas.width < 600) { // Móvil
+                numParticles = 120; 
+                var_font_mono = "'Courier New', monospace"; // Fuente más clara en móvil
+            } else { // PC
+                numParticles = 220;
+                var_font_mono = getComputedStyle(document.body).fontFamily;
+            }
+
+            // Reinicializar partículas al cambiar tamaño (más limpio)
+            heartParticles = [];
+            for (let i = 0; i < numParticles; i++) {
+                heartParticles.push(new Particle());
+            }
+        }
+        let var_font_mono; // Variable global auxiliar para la fuente
+
+        function animate() {
+            // Limpiamos el Canvas con opacidad para dejar un ligero rastro de movimiento
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Efecto de Latido (Heartbeat) - Matemáticas puras
+            time += 0.05;
+            let heartbeat = 1 + 0.07 * Math.sin(time) * Math.sin(time * 2.5); // Doble pulso
+            scaleFactor = baseScaleFactor * heartbeat;
+
+            // Iteramos sobre las partículas (Time Complexity: O(N))
+            for (let particle of heartParticles) {
+                particle.update(canvas.width, canvas.height);
+                particle.draw(ctx);
+            }
+
+            // Dibujar y actualizar chispas mágicas (Interacción)
+            for (let i = sparkles.length - 1; i >= 0; i--) {
+                let s = sparkles[i];
+                s.update();
+                s.draw(ctx);
+                if (s.opacity <= 0) sparkles.splice(i, 1);
+            }
+
+            // Mensaje central revelador (aparece después de 4 segundos)
+            if (Date.now() - animationStartTime > 4000) {
+                centerTextOpacity += 0.005;
+                if (centerTextOpacity > 1) centerTextOpacity = 1;
+                
+                ctx.save();
+                // Ajustamos el tamaño del texto central
+                let centerFontSize = baseScaleFactor * 4;
+                ctx.font = `bold ${centerFontSize}px ${var_font_mono}`;
+                ctx.fillStyle = `rgba(255, 255, 255, ${centerTextOpacity})`;
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                // Efecto de luz fuerte
+                ctx.shadowColor = 'rgba(138, 43, 226, 1)';
+                ctx.shadowBlur = 25;
+                ctx.fillText('Te elijo cada día.', canvas.width / 2, canvas.height / 2);
+                ctx.restore();
+            }
+
+            animationId = requestAnimationFrame(animate);
+        }
+
+        // Eventos Mágicos Tactiles / Mouse
+        // OPTIMIZACIÓN EXTREMA: Eliminamos el evento 'pointermove' (arrastrar) 
+        // ya que la generación continua de emojis de texto colapsaba la RAM del celular.
+        canvas.addEventListener('pointerdown', (e) => {
+            // Explosión de magia solo al hacer clic o tocar (0% de lag)
+            for(let i=0; i<8; i++) sparkles.push(new Sparkle(e.clientX, e.clientY));
+        });
+
+        // =========================================================
+        // CONTROL DE FLUJO Y EVENTOS
+        // =========================================================
+        
+        // Lógica de Contraseña
+        function checkPassword() {
+            // Usamos trim() para evitar errores si pones un espacio al final sin querer
+            if (passwordInput.value.trim() !== '233110') {
+                passwordInput.style.borderBottomColor = 'var(--error-glow)';
+                passwordInput.style.color = 'var(--error-glow)';
+                passwordInput.value = '';
+                passwordInput.placeholder = 'ACCESO DENEGADO';
+                setTimeout(() => {
+                    passwordInput.style.borderBottomColor = 'var(--primary-glow)';
+                    passwordInput.style.color = 'var(--primary-glow)';
+                    passwordInput.placeholder = 'INGRESE CONTRASEÑA';
+                }, 1500);
+                return;
+            }
+
+            // Iniciar la transición de desvanecimiento si la contraseña es correcta
+            uiContainer.style.opacity = '0';
+            canvas.style.opacity = '1';
+
+            // Preparar el motor gráfico y empezar
+            window.addEventListener('resize', resizeCanvas); // Escuchar cambios de tamaño
+            resizeCanvas(); // Configuración inicial
+            animationStartTime = Date.now(); // Iniciar temporizador para el mensaje central
+            animate(); // Iniciar Loop
+
+            // Eliminar la UI del DOM tras la animación de desvanecimiento (performance)
+            setTimeout(() => {
+                uiContainer.style.display = 'none';
+            }, 1500);
+        }
+
+        decryptBtn.addEventListener('click', checkPassword);
+        
+        // Soporte para presionar "Enter" en el teclado
+        passwordInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                checkPassword();
+            }
+        });
+
+        // Inicio del Sistema
+        window.onload = () => {
+            setTimeout(typeWriter, 1000); // Pausa dramática inicial
+        };
+
+    </script>
+</body>
+</html>
